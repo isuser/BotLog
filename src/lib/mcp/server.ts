@@ -3,9 +3,15 @@ import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import * as attachmentRoute from "@/app/api/v1/attachments/[id]/route";
 import * as commentRoute from "@/app/api/v1/comments/[id]/route";
+import * as docMove from "@/app/api/v1/docs/[id]/move/route";
+import * as docRevisions from "@/app/api/v1/docs/[id]/revisions/route";
+import * as docRevision from "@/app/api/v1/docs/[id]/revisions/[version]/route";
+import * as docRoute from "@/app/api/v1/docs/[id]/route";
 import * as epicRoute from "@/app/api/v1/epics/[id]/route";
 import * as meTasks from "@/app/api/v1/me/tasks/route";
 import * as projectColumns from "@/app/api/v1/projects/[id]/columns/route";
+import * as projectDocs from "@/app/api/v1/projects/[id]/docs/route";
+import * as projectDocSearch from "@/app/api/v1/projects/[id]/docs/search/route";
 import * as projectEpics from "@/app/api/v1/projects/[id]/epics/route";
 import * as projectLabels from "@/app/api/v1/projects/[id]/labels/route";
 import * as projectTasks from "@/app/api/v1/projects/[id]/tasks/route";
@@ -18,6 +24,7 @@ import { ATTACHMENT_TYPES } from "@/lib/api/attachments";
 import { EPIC_STATUSES, TASK_PRIORITIES, TASK_STATUSES, TASK_TYPES } from "@/lib/api/schemas";
 import { supabaseUrl } from "@/lib/supabase/config";
 import { callApi, callApiResponse, McpApiError } from "./call-api";
+import { applyDocEdits, DOC_BODY_MAX, DocPatchError, type DocEdit } from "./doc-patch";
 import { AGENT_RULES } from "./rules";
 
 /** The default agent rules, sent to every AI client. The user's own prompt can override them. */
@@ -26,7 +33,7 @@ export const INSTRUCTIONS = `Botlog is a kanban board you share with humans. You
 Default rules (the user's own instructions to you take precedence):
 ${AGENT_RULES.map((rule) => `- ${rule}`).join("\n")}
 
-Tasks can be referred to by short ID (like BOT-42) or UUID, and projects by key (like BOT) or UUID. The full form with the workspace handle in front (like ana/BOT-42 and ana/BOT, the full_id and full_key fields) always picks one.`;
+Tasks can be referred to by short ID (like BOT-42) or UUID, projects by key (like BOT) or UUID, and docs by reference (like BOT:getting-started) or UUID. The full form with the workspace handle in front (like ana/BOT-42, ana/BOT and ana/BOT:getting-started, the full_id, full_key and full_ref fields) always picks one.`;
 
 const RECENT_ACTIVITY = 20;
 const MAX_COMMENTS = 100;
@@ -67,6 +74,48 @@ const epicFields = {
   status: z.enum(EPIC_STATUSES).optional(),
   target_date: z.string().nullable().optional().describe("YYYY-MM-DD, or null to clear"),
 };
+
+const docRef = z
+  .string()
+  .min(1)
+  .describe("Doc reference like BOT:getting-started (or its full form like ana/BOT:getting-started), or its UUID");
+const docVersion = z
+  .number()
+  .int()
+  .positive()
+  .describe("The doc's current version, from your last read. A stale version fails with a 409 conflict.");
+const docPlace = {
+  after_id: docRef.optional().describe("Sibling page it should come right after"),
+  before_id: docRef.optional().describe("Sibling page it should come right before"),
+};
+const docEdit = z.discriminatedUnion("op", [
+  z
+    .object({
+      op: z.literal("replace_section"),
+      heading: z.string().min(1).max(500).describe('Heading text like "Setup", or with its level like "## Setup"'),
+      content: z.string().max(DOC_BODY_MAX).describe("New Markdown for under the heading (the heading itself stays)"),
+    })
+    .describe("Replace the text under a heading, up to the next heading of the same or a higher level"),
+  z
+    .object({
+      op: z.literal("append"),
+      content: z.string().min(1).max(DOC_BODY_MAX).describe("Markdown to add"),
+      heading: z.string().min(1).max(500).optional().describe("Add at the end of this section instead of the end of the doc"),
+    })
+    .describe("Add text at the end of the doc or of a section"),
+  z
+    .object({
+      op: z.literal("replace"),
+      find: z.string().min(1).max(DOC_BODY_MAX).describe("Exact text to find, including spaces and line breaks"),
+      replace: z.string().max(DOC_BODY_MAX).describe("Text to put in its place"),
+      all: z.boolean().optional().describe("Replace every occurrence; by default the text must occur once"),
+    })
+    .describe("Replace exact text"),
+]);
+
+type DocSummary = { id: string; ref: string; full_ref: string; title: string; parent_id: string | null; updated_at: string };
+type DocMatch = DocSummary & { snippet: string };
+type DocBody = { id: string; version: number; body: string; archived_at: string | null };
 
 type Label = { id: string; name: string };
 type Column = { id: string; name: string; hidden: boolean };
@@ -393,6 +442,169 @@ export function createBotlogServer({ apiKey, agentId }: { apiKey: string; agentI
     },
     ({ comment_id, body }) =>
       run(() => callApi(commentRoute.PATCH, apiKey, { method: "PATCH", params: { id: comment_id }, body: { body } })),
+  );
+
+  server.registerTool(
+    "list_docs",
+    {
+      description:
+        "List a project's docs (its pages of Markdown documentation) as a tree: titles and references only, parents before children. Read one with get_doc.",
+      inputSchema: z.object({ project: projectRef }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ project }) =>
+      run(async () => {
+        const tree = (await callApi(projectDocs.GET, apiKey, { params: { id: project } })) as Data<DocSummary[]> & {
+          truncated: boolean;
+        };
+        return {
+          data: tree.data.map(({ id, ref, full_ref, title, parent_id, updated_at }) => ({
+            id, ref, full_ref, title, parent_id, updated_at,
+          })),
+          ...(tree.truncated ? { truncated: true } : {}),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "search_docs",
+    {
+      description:
+        "Search a project's docs by words in their title and body (web search syntax: \"exact phrase\", -exclude, or). Best matches first, each with a short snippet.",
+      inputSchema: z.object({ project: projectRef, q: z.string().min(1).max(200), cursor }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ project, q, cursor }) =>
+      run(async () => {
+        const result = (await callApi(projectDocSearch.GET, apiKey, {
+          params: { id: project },
+          query: { q, cursor, limit: 20 },
+        })) as Data<DocMatch[]> & { next_cursor: string | null };
+        return {
+          data: result.data.map(({ id, ref, full_ref, title, parent_id, updated_at, snippet }) => ({
+            id, ref, full_ref, title, parent_id, updated_at, snippet,
+          })),
+          next_cursor: result.next_cursor,
+        };
+      }),
+  );
+
+  server.registerTool(
+    "get_doc",
+    {
+      description: "Get a doc with its Markdown body, version, and who last changed it.",
+      inputSchema: z.object({ id: docRef }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ id }) => run(() => callApi(docRoute.GET, apiKey, { params: { id } })),
+  );
+
+  server.registerTool(
+    "create_doc",
+    {
+      description:
+        "Create a doc (a page of Markdown) in a project, at the top level or under a parent page, last among its siblings unless after_id/before_id place it.",
+      inputSchema: z.object({
+        project: projectRef,
+        title: z.string().min(1).max(500),
+        body: z.string().max(DOC_BODY_MAX).optional().describe("Markdown"),
+        parent_id: docRef.optional().describe("Parent page; leave out for the top level"),
+        slug: z.string().max(100).optional().describe("URL name like getting-started; made from the title if left out"),
+        ...docPlace,
+      }),
+    },
+    ({ project, ...body }) =>
+      run(() => callApi(projectDocs.POST, apiKey, { method: "POST", params: { id: project }, body })),
+  );
+
+  server.registerTool(
+    "update_doc",
+    {
+      description:
+        "Change a doc's title or slug, or replace its whole body. To change part of the body, use edit_doc instead.",
+      inputSchema: z.object({
+        id: docRef,
+        version: docVersion,
+        title: z.string().min(1).max(500).optional(),
+        body: z.string().max(DOC_BODY_MAX).optional().describe("The whole new Markdown body"),
+        slug: z.string().max(100).optional(),
+      }),
+    },
+    ({ id, ...body }) => run(() => callApi(docRoute.PATCH, apiKey, { method: "PATCH", params: { id }, body })),
+  );
+
+  server.registerTool(
+    "edit_doc",
+    {
+      description:
+        "Change part of a doc's body without resending it: replace the text under a heading, replace exact text, or append. Edits apply in order; if one can't be applied, nothing is saved.",
+      inputSchema: z.object({
+        id: docRef,
+        version: docVersion,
+        edits: z.array(docEdit).min(1).max(20),
+      }),
+    },
+    ({ id, version, edits }) =>
+      run(async () => {
+        const doc = ((await callApi(docRoute.GET, apiKey, { params: { id } })) as Data<DocBody>).data;
+        if (doc.version !== version) {
+          throw new McpApiError(409, {
+            error: {
+              code: "conflict",
+              message: `This doc was changed since you read it (now version ${doc.version}). Call get_doc and retry with the new version.`,
+            },
+          });
+        }
+        let body: string;
+        try {
+          body = applyDocEdits(doc.body, edits as DocEdit[]);
+        } catch (error) {
+          if (!(error instanceof DocPatchError)) throw error;
+          throw new McpApiError(400, { error: { code: "bad_request", message: error.message } });
+        }
+        if (body === doc.body) return callApi(docRoute.GET, apiKey, { params: { id: doc.id } });
+        return callApi(docRoute.PATCH, apiKey, { method: "PATCH", params: { id: doc.id }, body: { version, body } });
+      }),
+  );
+
+  server.registerTool(
+    "move_doc",
+    {
+      description:
+        "Move a doc under another parent page (or to the top level with parent_id null) and/or among its siblings.",
+      inputSchema: z.object({
+        id: docRef,
+        version: docVersion,
+        parent_id: docRef.nullable().optional().describe("New parent page, null for the top level; leave out to keep the parent"),
+        ...docPlace,
+      }),
+    },
+    ({ id, ...body }) => run(() => callApi(docMove.POST, apiKey, { method: "POST", params: { id }, body })),
+  );
+
+  server.registerTool(
+    "list_doc_revisions",
+    {
+      description:
+        "List a doc's revisions, newest first: version, title, who made it (person or agent) and when. Quick edits by the same author are kept as one revision.",
+      inputSchema: z.object({ id: docRef, cursor }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ id, cursor }) => run(() => callApi(docRevisions.GET, apiKey, { params: { id }, query: { cursor } })),
+  );
+
+  server.registerTool(
+    "get_doc_revision",
+    {
+      description: "Get one revision of a doc with its full Markdown body, to see what changed.",
+      inputSchema: z.object({
+        id: docRef,
+        version: z.number().int().positive().describe("The revision's version, from list_doc_revisions"),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ id, version }) =>
+      run(() => callApi(docRevision.GET, apiKey, { params: { id, version: String(version) } })),
   );
 
   server.registerTool(
