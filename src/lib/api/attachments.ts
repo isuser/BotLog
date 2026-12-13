@@ -1,6 +1,8 @@
+import type { z } from "zod";
 import type { Database } from "@/lib/supabase/database.types";
 import type { Db } from "./auth";
 import { ApiError, fromPostgrest, notFound } from "./errors";
+import type { createAttachmentSchema } from "./schemas";
 import { isUuid } from "./ids";
 
 /** The private Storage bucket images live in, at `<project_id>/<attachment_id>`. */
@@ -72,4 +74,34 @@ export async function getAttachmentRow(db: Db, id: string): Promise<AttachmentRo
   if (error) throw fromPostgrest(error);
   if (!data) throw notFound("Attachment");
   return data as unknown as AttachmentRow;
+}
+
+/**
+ * Starts an image upload for a task or a doc: records the attachment and returns it with a
+ * signed URL the file is then `PUT` to, straight to Storage (so it never passes through the
+ * app's request-size limit). The URL is signed as the caller, so Storage's RLS applies, and
+ * the bucket checks the type and size again.
+ */
+export async function startAttachmentUpload(
+  db: Db,
+  owner: { task_id: string } | { doc_id: string },
+  fields: z.output<typeof createAttachmentSchema>,
+) {
+  const { data, error } = await db
+    .from("attachment")
+    // project_id and the uploader are set by a trigger.
+    .insert({ ...owner, ...fields } as Database["public"]["Tables"]["attachment"]["Insert"])
+    .select(ATTACHMENT_SELECT)
+    .single();
+  if (error) throw fromPostgrest(error);
+  const attachment = data as unknown as AttachmentRow;
+
+  const { data: upload, error: uploadError } = await db.storage
+    .from(ATTACHMENT_BUCKET)
+    .createSignedUploadUrl(attachmentPath(attachment));
+  if (uploadError) {
+    console.error("Could not sign an attachment upload", uploadError);
+    throw new ApiError("internal", "Could not start the upload.");
+  }
+  return { data: serializeAttachment(attachment), upload_url: upload.signedUrl };
 }

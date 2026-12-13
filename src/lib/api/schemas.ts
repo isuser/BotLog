@@ -283,3 +283,16 @@ export const updateDocSchema = z
 export const moveDocSchema = z.object({ parent_id: docParent.optional(), ...docPlace, version }).strict();
 
 export const docListFilters = z.object({ archived: z.enum(["true", "false"]).optional() });
+
+// Docs search and revisions (BOT-41)
+
+/** `?q=` for doc search, in web search syntax: words, "quoted phrases", `or`, `-excluded`. */
+export const docSearchQuery = z.object({
+  q: z.string().trim().min(1, "Send a search query in q.").max(200),
+});
+
+/** A revision number in the path: the doc version the snapshot is of. */
+export const docRevisionParam = z.coerce.number().int().positive().max(2_147_483_647);
+
+/** The doc's current `version`, as last read: a stale one is a 409. */
+export const restoreDocRevisionSchema = z.object({ version }).strict();
