@@ -20,7 +20,7 @@ export type Database = {
           actor_type: Database["public"]["Enums"]["actor_type"]
           agent_id: string | null
           api_key_id: string | null
-          changes: Json
+          changes: NonNullable<Json>
           created_at: string
           entity_id: string
           entity_type: string
@@ -31,12 +31,13 @@ export type Database = {
           user_id: string | null
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_type: Database["public"]["Enums"]["actor_type"]
           agent_id?: string | null
           api_key_id?: string | null
-          changes?: Json
+          changes?: NonNullable<Json>
           created_at?: string
           entity_id: string
           entity_type: string
@@ -52,7 +53,7 @@ export type Database = {
           actor_type?: Database["public"]["Enums"]["actor_type"]
           agent_id?: string | null
           api_key_id?: string | null
-          changes?: Json
+          changes?: NonNullable<Json>
           created_at?: string
           entity_id?: string
           entity_type?: string
@@ -113,6 +114,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           avatar?: string | null
@@ -165,6 +167,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           agent_id: string
           created_at?: string
@@ -203,37 +206,48 @@ export type Database = {
         Row: {
           content_type: string
           created_at: string
+          doc_id: string | null
           file_name: string
           id: string
           project_id: string
           size: number
-          task_id: string
+          task_id: string | null
           uploader_agent_id: string | null
           uploader_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           content_type: string
           created_at?: string
+          doc_id?: string | null
           file_name: string
           id?: string
           project_id: string
           size: number
-          task_id: string
+          task_id?: string | null
           uploader_agent_id?: string | null
           uploader_user_id?: string | null
         }
         Update: {
           content_type?: string
           created_at?: string
+          doc_id?: string | null
           file_name?: string
           id?: string
           project_id?: string
           size?: number
-          task_id?: string
+          task_id?: string | null
           uploader_agent_id?: string | null
           uploader_user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "attachment_doc_fk"
+            columns: ["doc_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "doc"
+            referencedColumns: ["id", "project_id"]
+          },
           {
             foreignKeyName: "attachment_task_id_project_id_fkey"
             columns: ["task_id", "project_id"]
@@ -269,6 +283,7 @@ export type Database = {
           project_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           counts_as?: Database["public"]["Enums"]["task_status"]
           created_at?: string
@@ -311,6 +326,7 @@ export type Database = {
           task_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           author_agent_id?: string | null
           author_user_id?: string | null
@@ -353,6 +369,166 @@ export type Database = {
           },
         ]
       }
+      doc: {
+        Row: {
+          archived_at: string | null
+          body: string
+          created_at: string
+          created_by_agent_id: string | null
+          created_by_user_id: string | null
+          id: string
+          parent_id: string | null
+          position: string
+          project_id: string
+          search: unknown
+          slug: string
+          title: string
+          updated_at: string
+          updated_by_agent_id: string | null
+          updated_by_user_id: string | null
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          body?: string
+          created_at?: string
+          created_by_agent_id?: string | null
+          created_by_user_id?: string | null
+          id?: string
+          parent_id?: string | null
+          position: string
+          project_id: string
+          search?: never
+          slug: string
+          title: string
+          updated_at?: string
+          updated_by_agent_id?: string | null
+          updated_by_user_id?: string | null
+          version?: number
+        }
+        Update: {
+          archived_at?: string | null
+          body?: string
+          created_at?: string
+          created_by_agent_id?: string | null
+          created_by_user_id?: string | null
+          id?: string
+          parent_id?: string | null
+          position?: string
+          project_id?: string
+          search?: never
+          slug?: string
+          title?: string
+          updated_at?: string
+          updated_by_agent_id?: string | null
+          updated_by_user_id?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_created_by_agent_id_fkey"
+            columns: ["created_by_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agent"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_created_by_user_id_fkey"
+            columns: ["created_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_parent_id_project_id_fkey"
+            columns: ["parent_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "doc"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "doc_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_updated_by_agent_id_fkey"
+            columns: ["updated_by_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agent"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_updated_by_user_id_fkey"
+            columns: ["updated_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "profile"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      doc_revision: {
+        Row: {
+          author_agent_id: string | null
+          author_user_id: string | null
+          body: string
+          created_at: string
+          doc_id: string
+          id: string
+          project_id: string
+          title: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          author_agent_id?: string | null
+          author_user_id?: string | null
+          body: string
+          created_at?: string
+          doc_id: string
+          id?: string
+          project_id: string
+          title: string
+          version: number
+        }
+        Update: {
+          author_agent_id?: string | null
+          author_user_id?: string | null
+          body?: string
+          created_at?: string
+          doc_id?: string
+          id?: string
+          project_id?: string
+          title?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_revision_author_agent_id_fkey"
+            columns: ["author_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agent"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_revision_author_user_id_fkey"
+            columns: ["author_user_id"]
+            isOneToOne: false
+            referencedRelation: "profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_revision_doc_id_project_id_fkey"
+            columns: ["doc_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "doc"
+            referencedColumns: ["id", "project_id"]
+          },
+        ]
+      }
       epic: {
         Row: {
           archived_at: string | null
@@ -365,6 +541,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           created_at?: string
@@ -406,6 +583,7 @@ export type Database = {
           project_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           color?: string
           created_at?: string
@@ -443,6 +621,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -485,6 +664,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string
@@ -531,6 +711,7 @@ export type Database = {
           used_at: string | null
           used_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -589,6 +770,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           project_id: string
@@ -642,6 +824,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           assignee_agent_id?: string | null
@@ -730,6 +913,7 @@ export type Database = {
           task_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           label_id: string
@@ -769,6 +953,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           handle: string
@@ -810,14 +995,14 @@ export type Database = {
         Returns: undefined
       }
       hit_rate_limit: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           hits: number
           reset_at: string
         }[]
       }
       my_profile: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           email: string
@@ -829,7 +1014,7 @@ export type Database = {
         }[]
       }
       my_workspace: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           handle: string
