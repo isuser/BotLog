@@ -101,19 +101,25 @@ describe.skipIf(!keyLive)("tools", () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       "add_comment",
+      "create_doc",
       "create_epic",
       "create_label",
       "create_task",
       "edit_comment",
+      "edit_doc",
       "get_attachment",
+      "get_doc",
       "get_task",
       "list_columns",
+      "list_docs",
       "list_epics",
       "list_labels",
       "list_my_tasks",
       "list_projects",
       "list_tasks",
+      "move_doc",
       "move_task",
+      "update_doc",
       "update_epic",
       "update_task",
     ]);
@@ -293,5 +299,61 @@ describe.skipIf(!keyLive)("tools", () => {
     const { DELETE } = await import("@/app/api/v1/agents/[id]/api-keys/[keyId]/route");
     await call(DELETE, { method: "DELETE", params: { id: agentId, keyId: id }, token: alice.token });
     expect((await rawPost({ authorization: `Bearer ${temp}` })).status).toBe(401);
+  });
+});
+
+describe.skipIf(!keyLive)("docs", () => {
+  type Doc = { id: string; ref: string; version: number; body: string; title: string; parent_id: string | null; updated_by: { type: string; id: string } | null };
+
+  test("agents create, read, edit and move docs, with version checks", async () => {
+    const created = await tool<{ data: Doc }>("create_doc", {
+      project: PROJECT,
+      title: "Agent guide",
+      body: "# Agent guide\n\n## Setup\n\nInstall it.\n\n## Usage\n\nRun it.\n",
+    });
+    expect(created.isError, JSON.stringify(created)).toBe(false);
+    const doc = created.data;
+    expect(doc.ref).toBe(`${PROJECT}:agent-guide`);
+    expect(doc.updated_by).toMatchObject({ type: "agent", id: agentId });
+
+    const tree = await tool<{ data: { ref: string; title: string }[] }>("list_docs", { project: PROJECT });
+    expect(tree.data).toContainEqual(expect.objectContaining({ ref: doc.ref, title: "Agent guide" }));
+    expect(tree.data[0]).not.toHaveProperty("body");
+
+    const edited = await tool<{ data: Doc }>("edit_doc", {
+      id: doc.ref,
+      version: doc.version,
+      edits: [
+        { op: "replace_section", heading: "Setup", content: "Use pnpm." },
+        { op: "append", heading: "## Usage", content: "- Twice." },
+        { op: "replace", find: "Run it.", replace: "Run it now." },
+      ],
+    });
+    expect(edited.isError, JSON.stringify(edited)).toBe(false);
+    expect(edited.data.body).toBe("# Agent guide\n\n## Setup\n\nUse pnpm.\n\n## Usage\n\nRun it now.\n\n- Twice.");
+    expect(edited.data.version).toBe(doc.version + 1);
+
+    // A stale version, or an edit that can't apply, saves nothing.
+    const stale = await tool<{ status: number; error: { code: string } }>("edit_doc", {
+      id: doc.id, version: doc.version, edits: [{ op: "append", content: "x" }],
+    });
+    expect(stale).toMatchObject({ isError: true, status: 409, error: { code: "conflict" } });
+    const missing = await tool<{ status: number; error: { message: string } }>("edit_doc", {
+      id: doc.id, version: edited.data.version, edits: [{ op: "replace_section", heading: "Nope", content: "x" }],
+    });
+    expect(missing).toMatchObject({ isError: true, status: 400 });
+    expect(missing.error.message).toContain("## Setup");
+    const viaUpdate = await tool<{ status: number }>("update_doc", { id: doc.id, version: doc.version, title: "Old" });
+    expect(viaUpdate).toMatchObject({ isError: true, status: 409 });
+
+    const parent = (await tool<{ data: Doc }>("create_doc", { project: PROJECT, title: "Guides" })).data;
+    const moved = await tool<{ data: Doc }>("move_doc", { id: doc.ref, version: edited.data.version, parent_id: parent.ref });
+    expect(moved.isError, JSON.stringify(moved)).toBe(false);
+    expect(moved.data.parent_id).toBe(parent.id);
+
+    const renamed = await tool<{ data: Doc }>("update_doc", { id: doc.id, version: moved.data.version, title: "Guide for agents" });
+    expect(renamed.data.title).toBe("Guide for agents");
+    const read = await tool<{ data: Doc }>("get_doc", { id: doc.ref });
+    expect(read.data).toMatchObject({ title: "Guide for agents", version: renamed.data.version });
   });
 });
