@@ -117,3 +117,34 @@ export function assertDocNotArchived(doc: Pick<DocRow, "archived_at">) {
     throw new ApiError("archived", "This doc is archived. Restore it before changing it.");
   }
 }
+
+export const docVersionConflict = () =>
+  new ApiError(
+    "conflict",
+    "This doc was changed since you read it. Re-read the doc and retry with its current version.",
+  );
+
+/**
+ * Writes `changes` to a doc only if it still has `version` (the trigger bumps it), returning
+ * the updated doc. No row back means it changed (409) or is gone (404).
+ */
+export async function updateDocVersioned(
+  db: Db,
+  id: string,
+  version: number,
+  changes: Database["public"]["Tables"]["doc"]["Update"],
+): Promise<DocRow> {
+  const { data, error } = await db
+    .from("doc")
+    .update(changes)
+    .eq("id", id)
+    .eq("version", version)
+    .select(DOC_SELECT)
+    .maybeSingle();
+  if (error) throw fromPostgrest(error);
+  if (!data) {
+    await getDocRow(db, id); // 404 if it's gone
+    throw docVersionConflict();
+  }
+  return data as unknown as DocRow;
+}

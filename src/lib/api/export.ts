@@ -1,4 +1,5 @@
 import type { Db } from "./auth";
+import { docRef } from "./docs";
 import { fromPostgrest } from "./errors";
 
 /** Rows per request; Supabase caps a response at 1000 rows by default. */
@@ -19,7 +20,9 @@ async function readAll<T>(query: RangeQuery<T>): Promise<T[]> {
 
 /**
  * A whole project as plain data: the project, its board columns, epics, labels, tasks (with
- * label ids), comments and attachments (metadata only, not the image files), archived items included. Ids are kept, so references between them still resolve.
+ * label ids), comments, docs (with their bodies; not their revisions) and attachments (metadata
+ * only, not the image files; each belongs to a task or a doc), archived items included. Ids are
+ * kept, so references between them still resolve.
  */
 export async function exportProject(db: Db, projectId: string) {
   const { data: project, error } = await db
@@ -29,7 +32,7 @@ export async function exportProject(db: Db, projectId: string) {
     .single();
   if (error) throw fromPostgrest(error);
 
-  const [columns, epics, labels, tasks, comments, attachments] = await Promise.all([
+  const [columns, epics, labels, tasks, comments, docs, attachments] = await Promise.all([
     readAll((from, to) =>
       db
         .from("board_column")
@@ -72,8 +75,19 @@ export async function exportProject(db: Db, projectId: string) {
     ),
     readAll((from, to) =>
       db
+        .from("doc")
+        .select(
+          "id, parent_id, title, slug, body, position, version, created_by_user_id, created_by_agent_id, updated_by_user_id, updated_by_agent_id, archived_at, created_at, updated_at",
+        )
+        .eq("project_id", projectId)
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      db
         .from("attachment")
-        .select("id, task_id, uploader_user_id, uploader_agent_id, file_name, content_type, size, created_at")
+        .select("id, task_id, doc_id, uploader_user_id, uploader_agent_id, file_name, content_type, size, created_at")
         .eq("project_id", projectId)
         .order("created_at")
         .order("id")
@@ -100,6 +114,7 @@ export async function exportProject(db: Db, projectId: string) {
       void task;
       return rest;
     }),
+    docs: docs.map((doc) => ({ ...doc, ref: docRef(project.key, doc.slug) })),
     attachments,
   };
 }

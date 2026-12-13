@@ -62,7 +62,7 @@ export function ProjectSettingsView({ projectKey }: { projectKey: string }) {
         <Section
           id="settings-export"
           title="Export"
-          description="Download the whole project as JSON: columns, epics, labels, tasks (archived ones too) and comments."
+          description="Download the whole project as JSON: columns, epics, labels, tasks (archived ones too), comments and docs."
         >
           {/* A real link: it's a file download, styled as a button. */}
           <a href={`/api/v1/projects/${projectKey}/export`} download className={cn(buttonVariants({ variant: "outline" }), "self-start")}>
