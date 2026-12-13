@@ -10,7 +10,7 @@ import { isFullSegment, projectLabel, segmentLabel, toSegment } from "@/lib/clie
 import type { Project } from "@/lib/client/types";
 import { cn } from "@/lib/utils";
 
-/** The project's name and key, and tabs for its Board, Backlog, List, Epics and Settings. Hidden if the project can't load. */
+/** The project's name and key, and tabs for its Board, Backlog, List, Epics, Docs and Settings. Hidden if the project can't load. */
 export function ProjectHeader({ projectKey }: { projectKey: string }) {
   const { data: project, error } = useSWR(`/projects/${projectKey}`, (path: string) =>
     api<{ data: Project }>(path).then((r) => r.data),
@@ -24,12 +24,14 @@ export function ProjectHeader({ projectKey }: { projectKey: string }) {
   const inBacklog = pathname.startsWith(`${base}/backlog`);
   const inList = pathname.startsWith(`${base}/list`);
   const inEpics = pathname.startsWith(`${base}/epics`);
+  const inDocs = pathname.startsWith(`${base}/docs`);
   const inSettings = pathname.startsWith(`${base}/settings`);
   const tabs = [
-    { href: base, label: "Board", active: !inBacklog && !inList && !inEpics && !inSettings },
+    { href: base, label: "Board", active: !inBacklog && !inList && !inEpics && !inDocs && !inSettings },
     { href: `${base}/backlog`, label: "Backlog", active: inBacklog },
     { href: `${base}/list`, label: "List", active: inList },
     { href: `${base}/epics`, label: "Epics", active: inEpics },
+    { href: `${base}/docs`, label: "Docs", active: inDocs },
     { href: `${base}/settings`, label: "Settings", active: inSettings },
   ];
 

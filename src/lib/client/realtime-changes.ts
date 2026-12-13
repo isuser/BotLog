@@ -12,9 +12,17 @@ export type PendingChanges = {
   updated: Map<string, number>;
   /** Tasks that were created. */
   created: Set<string>;
+  /** A doc changed: refetch doc trees, searches and docs, and nothing else. */
+  docs: boolean;
 };
 
-export const noChanges = (): PendingChanges => ({ all: false, others: false, updated: new Map(), created: new Set() });
+export const noChanges = (): PendingChanges => ({
+  all: false,
+  others: false,
+  updated: new Map(),
+  created: new Set(),
+  docs: false,
+});
 
 export type Row = Record<string, unknown>;
 
@@ -26,6 +34,9 @@ export function addChange(pending: PendingChanges, table: "activity_log" | "task
     } else {
       pending.all = true;
     }
+  } else if (row.entity_type === "doc") {
+    // Docs don't show on tasks, so a doc edit (often an agent's) doesn't touch the board.
+    pending.docs = true;
   } else if (row.entity_type === "task" && typeof row.entity_id === "string") {
     // Every other task change (edit, move, labels, archive) also updates the task row, which
     // arrives as its own event; comments don't show in task lists.
