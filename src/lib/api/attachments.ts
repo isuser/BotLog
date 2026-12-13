@@ -17,14 +17,14 @@ export const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 export const SIGNED_URL_SECONDS = 300;
 
 export const ATTACHMENT_SELECT = `
-  id, project_id, task_id, file_name, content_type, size, created_at,
+  id, project_id, task_id, doc_id, file_name, content_type, size, created_at,
   uploader_user:profile!attachment_uploader_user_id_fkey(id, name, email),
   uploader_agent:agent!attachment_uploader_agent_id_fkey(id, name, avatar)
 `;
 
 type AttachmentRow = Pick<
   Database["public"]["Tables"]["attachment"]["Row"],
-  "id" | "project_id" | "task_id" | "file_name" | "content_type" | "size" | "created_at"
+  "id" | "project_id" | "task_id" | "doc_id" | "file_name" | "content_type" | "size" | "created_at"
 > & {
   uploader_user: { id: string; name: string; email: string } | null;
   uploader_agent: { id: string; name: string; avatar: string | null } | null;
@@ -44,7 +44,9 @@ export function attachmentMarkdown(row: Pick<AttachmentRow, "id" | "file_name">)
 export function serializeAttachment(row: AttachmentRow) {
   return {
     id: row.id,
+    /** The task or the doc it belongs to; the other is null. */
     task_id: row.task_id,
+    doc_id: row.doc_id,
     file_name: row.file_name,
     content_type: row.content_type,
     size: row.size,

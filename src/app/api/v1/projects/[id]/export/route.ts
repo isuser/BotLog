@@ -4,7 +4,7 @@ import { resolveProjectId } from "@/lib/api/projects";
 
 type Params = { id: string };
 
-/** The whole project as one JSON file to download: epics, labels, tasks and comments. */
+/** The whole project as one JSON file to download: epics, labels, tasks, comments and docs. */
 export const GET = route<Params>(async ({ db, params }) => {
   const projectId = await resolveProjectId(db, params.id);
   const data = await exportProject(db, projectId);

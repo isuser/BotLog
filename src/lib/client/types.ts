@@ -3,6 +3,7 @@ import type { serializeAgent, serializeApiKey } from "@/lib/api/agents";
 import type { serializeAttachment } from "@/lib/api/attachments";
 import type { serializeColumn } from "@/lib/api/columns";
 import type { serializeComment } from "@/lib/api/comments";
+import type { serializeDoc, serializeDocSummary } from "@/lib/api/docs";
 import type { serializeEpic } from "@/lib/api/epics";
 import type { serializeInvite, serializeInvitePreview } from "@/lib/api/invites";
 import type { serializeLabel } from "@/lib/api/labels";
@@ -40,3 +41,7 @@ export type NewInvite = Invite & { token: string; url: string };
 export type InvitePreview = ReturnType<typeof serializeInvitePreview>;
 /** Only the create response has the full key. */
 export type NewApiKey = ApiKey & { key: string };
+/** A project doc page with its Markdown body. */
+export type Doc = ReturnType<typeof serializeDoc>;
+/** A page in a project's doc tree, without its body. */
+export type DocSummary = ReturnType<typeof serializeDocSummary>;

@@ -350,7 +350,8 @@ pnpm exec supabase db dump --linked --data-only -f data.sql`}
           <ul>
             <li>
               <strong>Per project:</strong> a project&apos;s Settings tab has <strong>Download export</strong>: one JSON
-              file with its epics, labels, tasks, comments and a list of its images (not the image files). Handy for
+              file with its epics, labels, tasks, comments, docs (pages with their Markdown, not their revisions) and a
+              list of its images (not the image files). Handy for
               keeping or moving your work; it isn&apos;t a database restore.
             </li>
             <li>

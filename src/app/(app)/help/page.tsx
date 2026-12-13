@@ -412,6 +412,23 @@ export default function HelpPage() {
               project, and is a <code>404</code> for everyone else.
             </li>
             <li>
+              Docs are Markdown pages in a tree, per project. A doc ID is its UUID or a reference like{" "}
+              <code>BOT:getting-started</code> (project key and slug; full form <code>ana/BOT:getting-started</code>,
+              returned as <code>ref</code> and <code>full_ref</code>). <code>GET /projects/:key/docs</code> returns the
+              whole tree as one flat list without bodies, ordered by parent and then position (up to 1,000 pages;{" "}
+              <code>truncated</code> says if there are more), leaving out archived pages and everything under them
+              unless you add <code>?archived=true</code>. <code>POST /projects/:key/docs</code> with{" "}
+              <code>title</code> and optionally <code>body</code>, <code>slug</code> (made from the title if left
+              out; a taken one is a <code>409</code>) and <code>parent_id</code> creates a page, last among its
+              siblings unless <code>after_id</code> or <code>before_id</code> places it. <code>GET /docs/:id</code>{" "}
+              returns one with its <code>body</code>; <code>PATCH /docs/:id</code> changes <code>title</code>,{" "}
+              <code>body</code> or <code>slug</code> and needs its <code>version</code>, like tasks.{" "}
+              <code>POST /docs/:id/move</code> with <code>version</code>, <code>parent_id</code> (<code>null</code> for
+              the top level) and <code>after_id</code>/<code>before_id</code> moves it; a page can&apos;t go under
+              itself, a page below it or an archived page. <code>DELETE /docs/:id</code> archives a page (it stays
+              readable by ID) and <code>POST /docs/:id/restore</code> brings it back with its subtree.
+            </li>
+            <li>
               Projects have members: <code>GET /projects/:key/members</code> lists them with their role (
               <code>owner</code>, <code>admin</code> or <code>member</code>), and each project in{" "}
               <code>GET /projects</code> has your <code>role</code> and its <code>owner</code> (id and name).{" "}

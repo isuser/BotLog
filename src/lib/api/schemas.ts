@@ -235,3 +235,51 @@ export const updateLabelSchema = z
   .partial()
   .strict()
   .refine((body) => Object.keys(body).length > 0, "Send at least one field to change.");
+
+// Docs (BOT-42)
+
+const docSlug = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(100)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Lowercase letters and digits in words joined by single dashes");
+
+const docFields = {
+  title: z.string().trim().min(1).max(500),
+  body: z.string().max(500_000),
+  /** The page's URL name, unique in the project. Generated from the title when left out. */
+  slug: docSlug,
+};
+
+/** Where a page goes among its siblings: below `after_id` and/or above `before_id` (doc refs). */
+const docPlace = {
+  after_id: z.string().min(1).optional(),
+  before_id: z.string().min(1).optional(),
+};
+
+/** A doc ref (UUID or `KEY:slug`) for the parent page, or null for the top level. */
+const docParent = z.string().min(1).nullable();
+
+/** A new page, last among its siblings unless `after_id`/`before_id` place it. */
+export const createDocSchema = z
+  .object({ ...docFields, parent_id: docParent })
+  .partial()
+  .required({ title: true })
+  .extend(docPlace)
+  .strict();
+
+export const updateDocSchema = z
+  .object(docFields)
+  .partial()
+  .extend({ version })
+  .strict()
+  .refine((body) => Object.keys(body).length > 1, "Send at least one field to change besides version.");
+
+/**
+ * Moves a page under another parent (`parent_id`; null for the top level, left out to stay)
+ * and among its new siblings (last unless `after_id`/`before_id` say otherwise).
+ */
+export const moveDocSchema = z.object({ parent_id: docParent.optional(), ...docPlace, version }).strict();
+
+export const docListFilters = z.object({ archived: z.enum(["true", "false"]).optional() });
