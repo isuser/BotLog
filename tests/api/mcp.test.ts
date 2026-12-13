@@ -109,8 +109,10 @@ describe.skipIf(!keyLive)("tools", () => {
       "edit_doc",
       "get_attachment",
       "get_doc",
+      "get_doc_revision",
       "get_task",
       "list_columns",
+      "list_doc_revisions",
       "list_docs",
       "list_epics",
       "list_labels",
@@ -119,6 +121,7 @@ describe.skipIf(!keyLive)("tools", () => {
       "list_tasks",
       "move_doc",
       "move_task",
+      "search_docs",
       "update_doc",
       "update_epic",
       "update_task",
@@ -355,5 +358,18 @@ describe.skipIf(!keyLive)("docs", () => {
     expect(renamed.data.title).toBe("Guide for agents");
     const read = await tool<{ data: Doc }>("get_doc", { id: doc.ref });
     expect(read.data).toMatchObject({ title: "Guide for agents", version: renamed.data.version });
+
+    const found = await tool<{ data: { ref: string; snippet: string }[] }>("search_docs", { project: PROJECT, q: "pnpm" });
+    expect(found.data.map((d) => d.ref)).toEqual([doc.ref]);
+    expect(found.data[0].snippet).toContain("pnpm");
+
+    // Its own quick edits are one revision; the first and latest bodies can be compared.
+    const revisions = await tool<{ data: { version: number; author: { type: string } }[] }>("list_doc_revisions", { id: doc.ref });
+    expect(revisions.isError, JSON.stringify(revisions)).toBe(false);
+    expect(revisions.data[0]).toMatchObject({ version: renamed.data.version, author: { type: "agent" } });
+    const latest = await tool<{ data: { body: string; title: string } }>("get_doc_revision", {
+      id: doc.ref, version: revisions.data[0].version,
+    });
+    expect(latest.data).toMatchObject({ title: "Guide for agents", body: edited.data.body });
   });
 });

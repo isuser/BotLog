@@ -15,8 +15,22 @@ export class DocPatchError extends Error {}
 
 type Heading = { line: number; level: number; text: string };
 
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
+/** The longest body the API accepts; edits that would grow past it fail before saving. */
+export const DOC_BODY_MAX = 500_000;
+
+// No regex here may backtrack on long lines: bodies can be 500k characters of anyone's text.
+const HEADING_START = /^ {0,3}(#{1,6})(?:[ \t]|$)/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
+/** An ATX heading's text: the rest of the line without the optional closing #s (`## A ##`). */
+function headingText(rest: string) {
+  let text = rest.trim();
+  let end = text.length;
+  while (end > 0 && text[end - 1] === "#") end--;
+  // Closing #s only count when a space or tab comes before them (or they're all there is).
+  if (end < text.length && (end === 0 || text[end - 1] === " " || text[end - 1] === "\t")) text = text.slice(0, end);
+  return text.trim();
+}
 
 /** ATX headings (`## Title`), skipping lines inside fenced code blocks. */
 export function headings(lines: string[]): Heading[] {
@@ -31,8 +45,8 @@ export function headings(lines: string[]): Heading[] {
       return;
     }
     if (fence !== null) return;
-    const match = HEADING.exec(line);
-    if (match) found.push({ line: i, level: match[1].length, text: (match[2] ?? "").trim() });
+    const match = HEADING_START.exec(line);
+    if (match) found.push({ line: i, level: match[1].length, text: headingText(line.slice(match[0].length)) });
   });
   return found;
 }
@@ -63,20 +77,27 @@ function sectionBounds(lines: string[], heading: string) {
 }
 
 /** Text as lines without trailing blank lines. */
-const block = (text: string) => text.replace(/\s+$/, "").split("\n");
+const block = (text: string) => text.trimEnd().split("\n");
+
+function dropLeadingBlankLines(text: string) {
+  const lines = text.split("\n");
+  let first = 0;
+  while (first < lines.length - 1 && lines[first].trim() === "") first++;
+  return lines.slice(first).join("\n");
+}
 
 function replaceSection(body: string, heading: string, content: string) {
   const lines = body.split("\n");
   const { start, end } = sectionBounds(lines, heading);
   const after = lines.slice(end);
-  const inner = content.trim() === "" ? [] : ["", ...block(content.replace(/^\s*\n/, ""))];
+  const inner = content.trim() === "" ? [] : ["", ...block(dropLeadingBlankLines(content))];
   return [...lines.slice(0, start + 1), ...inner, ...(after.length ? [""] : []), ...after].join("\n");
 }
 
 function append(body: string, content: string, heading?: string) {
   if (heading === undefined) {
-    const existing = body.replace(/\s+$/, "");
-    return existing === "" ? content.replace(/\s+$/, "") + "\n" : `${existing}\n\n${content.replace(/\s+$/, "")}\n`;
+    const existing = body.trimEnd();
+    return existing === "" ? content.trimEnd() + "\n" : `${existing}\n\n${content.trimEnd()}\n`;
   }
   const lines = body.split("\n");
   const { start, end } = sectionBounds(lines, heading);
@@ -93,8 +114,13 @@ function replace(body: string, find: string, replacement: string, all = false) {
   if (count > 1 && !all) {
     throw new DocPatchError(`The text "${preview(find)}" occurs ${count} times. Include more of the text around it, or set all to replace every one.`);
   }
+  const length = body.length + count * (replacement.length - find.length);
+  if (length > DOC_BODY_MAX) throw tooLong(length);
   return body.split(find).join(replacement);
 }
+
+const tooLong = (length: number) =>
+  new DocPatchError(`The edited body would be ${length} characters; docs can be at most ${DOC_BODY_MAX}.`);
 
 const preview = (text: string) => (text.length > 80 ? `${text.slice(0, 77)}...` : text);
 
@@ -102,14 +128,18 @@ const preview = (text: string) => (text.length > 80 ? `${text.slice(0, 77)}...` 
 export function applyDocEdits(body: string, edits: DocEdit[]): string {
   return edits.reduce((current, edit, i) => {
     try {
-      switch (edit.op) {
-        case "replace_section":
-          return replaceSection(current, edit.heading, edit.content);
-        case "append":
-          return append(current, edit.content, edit.heading);
-        case "replace":
-          return replace(current, edit.find, edit.replace, edit.all);
-      }
+      const next = (() => {
+        switch (edit.op) {
+          case "replace_section":
+            return replaceSection(current, edit.heading, edit.content);
+          case "append":
+            return append(current, edit.content, edit.heading);
+          case "replace":
+            return replace(current, edit.find, edit.replace, edit.all);
+        }
+      })();
+      if (next.length > DOC_BODY_MAX) throw tooLong(next.length);
+      return next;
     } catch (error) {
       if (error instanceof DocPatchError && edits.length > 1) {
         throw new DocPatchError(`Edit ${i + 1} (${edit.op}): ${error.message} No edits were saved.`);

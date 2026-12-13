@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { applyDocEdits, DocPatchError, headings } from "./doc-patch";
+import { applyDocEdits, DOC_BODY_MAX, DocPatchError, headings } from "./doc-patch";
 
 const DOC = `# Guide
 
@@ -124,5 +124,32 @@ describe("several edits", () => {
     }
     expect(error).toBeInstanceOf(DocPatchError);
     expect((error as Error).message).toMatch(/^Edit 2 \(replace_section\): No heading "Missing".*No edits were saved\.$/);
+  });
+});
+
+describe("limits", () => {
+  test("edits can't grow the body past the limit, checked before building it", () => {
+    const body = "a".repeat(DOC_BODY_MAX);
+    expect(() => applyDocEdits(body, [{ op: "replace", find: "a", replace: "x".repeat(10_000), all: true }])).toThrow(
+      /would be 5000000000 characters; docs can be at most 500000/,
+    );
+    expect(() => applyDocEdits(body, [{ op: "append", content: "more" }])).toThrow(/at most 500000/);
+    const nearly = "a".repeat(DOC_BODY_MAX - 10);
+    expect(() =>
+      applyDocEdits(nearly, Array.from({ length: 3 }, () => ({ op: "append" as const, content: "bbbb" }))),
+    ).toThrow(/^Edit 2 \(append\)/);
+  });
+
+  test("long lines and runs of spaces stay fast", () => {
+    const spaces = " ".repeat(400_000);
+    const start = performance.now();
+    applyDocEdits(`# a${spaces}b\n`, [{ op: "append", heading: "a b", content: `${spaces.slice(0, 1000)}x` }]);
+    applyDocEdits("doc", [{ op: "append", content: `${" ".repeat(400_000)}x` }]);
+    applyDocEdits(`## T\n${" ".repeat(400_000)}\n`, [{ op: "replace_section", heading: "T", content: `${"\n".repeat(1000)}x` }]);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  test("closing hashes are only stripped after a space", () => {
+    expect(headings(["## C# ##", "## C#", "### ###", "# a#b #"]).map((h) => h.text)).toEqual(["C#", "C#", "", "a#b"]);
   });
 });
