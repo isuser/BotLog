@@ -409,7 +409,10 @@ export default function HelpPage() {
               attachment and an <code>upload_url</code>; <code>PUT</code> the file there with the same{" "}
               <code>Content-Type</code>, then put its <code>markdown</code> in a description or comment.{" "}
               <code>GET /attachments/:id</code> redirects to the image for anyone with access to the task&apos;s
-              project, and is a <code>404</code> for everyone else.
+              project, and is a <code>404</code> for everyone else. Docs take images the same way at{" "}
+              <code>POST /docs/:id/attachments</code> (each attachment has a <code>task_id</code> or a{" "}
+              <code>doc_id</code>). An image whose link is removed from a doc is deleted about 30 days later, so
+              restoring a revision older than that can show it broken.
             </li>
             <li>
               Docs are Markdown pages in a tree, per project. A doc ID is its UUID or a reference like{" "}
@@ -427,6 +430,23 @@ export default function HelpPage() {
               the top level) and <code>after_id</code>/<code>before_id</code> moves it; a page can&apos;t go under
               itself, a page below it or an archived page. <code>DELETE /docs/:id</code> archives a page (it stays
               readable by ID) and <code>POST /docs/:id/restore</code> brings it back with its subtree.
+            </li>
+            <li>
+              <code>GET /projects/:key/docs/search?q=</code> searches a project&apos;s
+              docs by title and body, in web search syntax (<code>&quot;a phrase&quot;</code>, <code>or</code>,{" "}
+              <code>-word</code>; whole words, no stemming). Archived docs and pages under them are left out; title
+              matches come first, and each result has a plain-text <code>snippet</code> with the{" "}
+              <code>highlights</code> (<code>[start, end]</code> offsets) of the matched words. Only the 500 most
+              recently updated matches are ranked.
+            </li>
+            <li>
+              Every save that changes a doc&apos;s title or body keeps a revision (edits by the same person or agent
+              within 5 minutes fold into one). <code>GET /docs/:id/revisions</code> lists them newest first with their{" "}
+              <code>version</code>, <code>title</code> and <code>author</code>;{" "}
+              <code>GET /docs/:id/revisions/:version</code> adds the <code>body</code>.{" "}
+              <code>POST /docs/:id/revisions/:version/restore</code> with the doc&apos;s current <code>version</code>{" "}
+              puts that title and body back as a new revision (a stale version gets <code>409</code>; archived docs
+              can&apos;t be restored into).
             </li>
             <li>
               Projects have members: <code>GET /projects/:key/members</code> lists them with their role (
