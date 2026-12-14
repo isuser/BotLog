@@ -21,6 +21,7 @@ export const SHORTCUT_GROUPS: { title: string; keys: [string[], string][] }[] = 
       [["g", "k"], "Backlog"],
       [["g", "l"], "List"],
       [["g", "e"], "Epics"],
+      [["g", "d"], "Docs"],
       [["g", "s"], "Project settings"],
     ],
   },
@@ -33,6 +34,14 @@ export const SHORTCUT_GROUPS: { title: string; keys: [string[], string][] }[] = 
       [["4"], "Move to Done"],
       [["i"], "Assign to me"],
       [["u"], "Unassign"],
+    ],
+  },
+  {
+    title: "With a doc open",
+    keys: [
+      [["e"], "Edit the page"],
+      [["⌘", "Enter"], "Save while editing (Ctrl+Enter on Windows and Linux)"],
+      [["Esc"], "Stop editing"],
     ],
   },
 ];

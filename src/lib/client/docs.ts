@@ -87,3 +87,17 @@ export function highlightParts(text: string, highlights: readonly (readonly [num
   if (at < text.length) parts.push({ text: text.slice(at), match: false });
   return parts;
 }
+
+/** The tree in reading order with each page's depth: for lists like "Move to". */
+export function flattenDocTree(roots: readonly DocNode[], depth = 0): { doc: DocNode; depth: number }[] {
+  return roots.flatMap((doc) => [{ doc, depth }, ...flattenDocTree(doc.children, depth + 1)]);
+}
+
+/** Where a page can move: every page except itself and the pages under it, in tree order. */
+export function moveTargets(docs: readonly DocSummary[], id: string) {
+  const blocked = new Set([id]);
+  // Parents come before children in tree order, so one pass finds every descendant.
+  const all = flattenDocTree(buildDocTree(docs));
+  for (const { doc } of all) if (doc.parent_id && blocked.has(doc.parent_id)) blocked.add(doc.id);
+  return all.filter(({ doc }) => !blocked.has(doc.id));
+}

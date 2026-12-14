@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildDocTree, docAncestors, docApiPath, docHref, highlightParts, isDocKey } from "./docs";
+import { buildDocTree, docAncestors, docApiPath, docHref, flattenDocTree, highlightParts, isDocKey, moveTargets } from "./docs";
 import type { DocSummary } from "./types";
 
 const doc = (id: string, parent_id: string | null, position: string) =>
@@ -60,5 +60,27 @@ describe("highlightParts", () => {
       { text: "b", match: true },
       { text: "c", match: false },
     ]);
+  });
+});
+
+describe("moveTargets", () => {
+  const docs = [
+    doc("a", null, "a0"),
+    doc("a1", "a", "a0"),
+    doc("a1x", "a1", "a0"),
+    doc("a2", "a", "a1"),
+    doc("b", null, "a1"),
+  ];
+
+  test("flattens the tree in reading order with depths", () => {
+    expect(flattenDocTree(buildDocTree(docs)).map(({ doc, depth }) => `${doc.id}:${depth}`)).toEqual([
+      "a:0", "a1:1", "a1x:2", "a2:1", "b:0",
+    ]);
+  });
+
+  test("leaves out the page and everything under it", () => {
+    expect(moveTargets(docs, "a1").map(({ doc }) => doc.id)).toEqual(["a", "a2", "b"]);
+    expect(moveTargets(docs, "a").map(({ doc }) => doc.id)).toEqual(["b"]);
+    expect(moveTargets(docs, "b").map(({ doc }) => doc.id)).toEqual(["a", "a1", "a1x", "a2"]);
   });
 });
