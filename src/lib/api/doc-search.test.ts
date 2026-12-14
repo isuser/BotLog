@@ -34,6 +34,48 @@ describe("plainText", () => {
       "Title See the guide and shot now x item",
     );
   });
+
+  test("keeps underscores and asterisks inside words and in code", () => {
+    expect(plainText("## SUPABASE_URL")).toBe("SUPABASE_URL");
+    expect(plainText("call snake_case_name with a*b and `my_var`")).toBe("call snake_case_name with a*b and my_var");
+    expect(plainText("Python's `__init__` and `*args`")).toBe("Python's __init__ and *args");
+    expect(plainText("```ts\nconst _private = a ** b;\n```\nafter **that**")).toBe(
+      "ts const _private = a ** b; after that",
+    );
+  });
+
+  test("drops emphasis markers around words", () => {
+    expect(plainText("**bold**, _italic_, *em*, __strong__ and ~~gone~~")).toBe("bold, italic, em, strong and gone");
+    expect(plainText("***both*** and _**mixed**_")).toBe("both and mixed");
+  });
+
+  test("an unclosed code span ends with its line", () => {
+    expect(plainText("a `stray tick\n**bold**")).toBe("a stray tick bold");
+  });
+
+  test("keeps the other stripping: links, images, quotes, lists, tables", () => {
+    expect(plainText("[![logo](/l.png)](https://x)\n> quote\n1. one\n| a | b_c |")).toBe(
+      "logo quote one a b_c",
+    );
+  });
+
+  test("is fast on long pathological lines", () => {
+    const inputs = [
+      "_ ".repeat(200_000),
+      "a_".repeat(200_000),
+      "*".repeat(400_000),
+      "[".repeat(400_000),
+      "[a](".repeat(100_000),
+      "<".repeat(400_000),
+      "`".repeat(400_000),
+    ];
+    for (const input of inputs) {
+      const started = performance.now();
+      plainText(input);
+      snippet(input, ["a"]);
+      expect(performance.now() - started).toBeLessThan(500);
+    }
+  });
 });
 
 describe("snippet", () => {
@@ -57,6 +99,27 @@ describe("snippet", () => {
   test("highlights every match in the window, case-insensitively", () => {
     const { text, highlights } = snippet("Café and CAFÉ", ["café"]);
     expect(highlights.map(([s, e]) => text.slice(s, e))).toEqual(["Café", "CAFÉ"]);
+  });
+
+  test("keeps underscores, and highlights an identifier searched for as a whole", () => {
+    const terms = searchTerms("SUPABASE_URL");
+    expect(terms).toEqual(["supabase", "url"]);
+    const { text, highlights } = snippet("## SUPABASE_URL\n\nSet **SUPABASE_URL** and the url too.", terms);
+    expect(text).toBe("SUPABASE_URL Set SUPABASE_URL and the url too.");
+    expect(highlights.map(([s, e]) => text.slice(s, e))).toEqual(["SUPABASE_URL", "SUPABASE_URL", "url"]);
+  });
+
+  test("highlights only the matched part of an identifier", () => {
+    const { text, highlights } = snippet("Set `SUPABASE_URL` and _deploy_.", ["supabase", "deploy"]);
+    expect(text).toBe("Set SUPABASE_URL and deploy.");
+    expect(highlights.map(([s, e]) => text.slice(s, e))).toEqual(["SUPABASE", "deploy"]);
+  });
+
+  test("highlight offsets line up after emphasis is dropped", () => {
+    const body = `${"filler ".repeat(30)}**snake_case_name** and _a*b_ ${"tail ".repeat(60)}`;
+    const { text, highlights } = snippet(body, ["snake", "case", "name", "b"]);
+    expect(highlights.map(([s, e]) => text.slice(s, e))).toEqual(["snake_case_name", "b"]);
+    expect(text).toContain("snake_case_name and a*b tail");
   });
 });
 

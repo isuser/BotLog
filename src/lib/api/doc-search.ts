@@ -67,16 +67,106 @@ export function rankDocs<T extends RankableDoc>(docs: T[], terms: string[]): T[]
   return scored.map((s) => s.doc);
 }
 
-/** Markdown reduced to readable text: link and image targets, markup and runs of whitespace dropped. */
+/**
+ * Markdown reduced to readable text: link and image targets, markup and runs of whitespace
+ * dropped. Bodies can be long and are anyone's text, so every step is a linear scan or a
+ * regex that can't backtrack much.
+ */
 export function plainText(markdown: string): string {
-  return markdown
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
-    .replace(/[*_~`|]+/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const linked = stripLinks(stripLinks(markdown, true), false);
+  const text = stripTags(linked).replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "");
+  return stripInlineMarkup(text).replace(/\s+/g, " ").trim();
+}
+
+/**
+ * `![alt](target)` (with `images`) or `[text](target)` (without) become their text, like
+ * `/!\[([^\]]*)\]\([^)]*\)/g` and `/\[([^\]]*)\]\([^)]*\)/g` would, without those regexes'
+ * quadratic time on many `[` and no `]`: the closing `]` and `)` are remembered between
+ * tries, so the text is scanned once.
+ */
+function stripLinks(s: string, images: boolean): string {
+  const out: string[] = [];
+  let at = 0; // Start of the text not yet copied to `out`.
+  let close = -1;
+  let paren = -1;
+  for (let open = s.indexOf("["); open !== -1; open = s.indexOf("[", open + 1)) {
+    if (open < at || (images && s[open - 1] !== "!")) continue;
+    if (close < open) close = s.indexOf("]", open);
+    if (close === -1) break;
+    if (s[close + 1] !== "(") continue;
+    if (paren < close + 2) paren = s.indexOf(")", close + 2);
+    if (paren === -1) break;
+    out.push(s.slice(at, images ? open - 1 : open), s.slice(open + 1, close));
+    at = paren + 1;
+  }
+  out.push(s.slice(at));
+  return out.join("");
+}
+
+/** HTML tags become a space, like `/<[^>]*>/g` would, in one scan. */
+function stripTags(s: string): string {
+  const out: string[] = [];
+  let at = 0;
+  for (let open = s.indexOf("<"); open !== -1; open = s.indexOf("<", at)) {
+    const close = s.indexOf(">", open);
+    if (close === -1) break;
+    out.push(s.slice(at, open), " ");
+    at = close + 1;
+  }
+  out.push(s.slice(at));
+  return out.join("");
+}
+
+const WORD_CHAR = /^[\p{L}\p{N}]$/u;
+const isWordChar = (c: string | undefined) => c !== undefined && WORD_CHAR.test(c);
+
+/**
+ * Drops inline markup in one scan: backticks, `~` and table `|` go, and so do `*` and `_`
+ * used for emphasis. A run of `*` or `_` between two letters or digits (`SUPABASE_URL`,
+ * `a*b`) is part of the text and stays, and so does everything inside code
+ * (`` `__init__` `` or a fenced block), where only the backticks go.
+ */
+function stripInlineMarkup(s: string): string {
+  const out: string[] = [];
+  let at = 0; // Start of the text not yet copied to `out`.
+  let lineStart = 0;
+  let fence = false; // Inside a ``` block.
+  let code = false; // Inside an inline `code` span, which ends with its line at the latest.
+  for (let i = 0; i < s.length; ) {
+    const c = s[i];
+    if (c === "\n") {
+      lineStart = i + 1;
+      code = false;
+      i++;
+      continue;
+    }
+    if (c !== "`" && c !== "*" && c !== "_" && c !== "~" && c !== "|") {
+      i++;
+      continue;
+    }
+    let end = i + 1;
+    while (s[end] === c) end++;
+    let drop = true;
+    if (c === "`") {
+      if (end - i >= 3 && i - lineStart <= 3 && /^[ \t]*$/.test(s.slice(lineStart, i))) {
+        fence = !fence;
+        code = false;
+      } else if (!fence) {
+        code = !code;
+      }
+    } else if (fence || code) {
+      drop = false;
+    } else if (c === "*" || c === "_") {
+      drop = !(isWordChar(s[i - 1]) && isWordChar(s[end]));
+    }
+    if (drop) {
+      out.push(s.slice(at, i));
+      at = end;
+    }
+    i = end;
+  }
+  out.push(s.slice(at));
+  return out.join("");
 }
 
 export type Snippet = {
@@ -119,7 +209,13 @@ export function snippet(body: string, terms: string[], length = SNIPPET_LENGTH):
   for (const m of matches) {
     const from = m.index;
     const to = from + m[0].length;
-    if (from >= start && to <= end) highlights.push([from - start + prefix.length, to - start + prefix.length]);
+    if (from < start || to > end) continue;
+    const range: [number, number] = [from - start + prefix.length, to - start + prefix.length];
+    // Matched words joined only by `_` or `-` (`SUPABASE_URL`, `getting-started`) are one
+    // highlight: searching for the identifier looks for each of its words.
+    const last = highlights.at(-1);
+    if (last && /^[_-]+$/.test(out.slice(last[1], range[0]))) last[1] = range[1];
+    else highlights.push(range);
   }
   return { text: out, highlights };
 }
