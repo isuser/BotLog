@@ -9,7 +9,6 @@ import useSWR, { useSWRConfig } from "swr";
 import useSWRInfinite from "swr/infinite";
 import { ActorAvatar } from "@/components/actor-avatar";
 import { Markdown } from "@/components/markdown";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +27,6 @@ import {
   docRevisionsPath,
   matchesDoc,
   parseVersionParam,
-  restoreReplacesLatest,
   revisionEntries,
   type RevisionEntry,
 } from "@/lib/client/doc-history";
@@ -278,7 +276,6 @@ function RevisionView({
             doc={doc}
             docKey={docKey}
             version={revision.version}
-            latest={latest}
             onReload={onReload}
           />
         )}
@@ -401,19 +398,15 @@ function RestoreButton({
   doc,
   docKey,
   version,
-  latest,
   onReload,
 }: {
   projectKey: string;
   doc: Doc;
   docKey: string;
   version: number;
-  latest: DocRevisionSummary | undefined;
   onReload: () => void;
 }) {
   const router = useRouter();
-  const { me } = useProjectPeople(doc.project_id);
-  const [replacesLatest, setReplacesLatest] = useState(false);
   const { mutate } = useSWRConfig();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -449,11 +442,7 @@ function RestoreButton({
       <Button
         variant="outline"
         size="sm"
-        onClick={() => {
-          // Checked when the dialog opens: it depends on the time.
-          setReplacesLatest(restoreReplacesLatest(latest, me?.id));
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
       >
         <HistoryIcon /> Restore this version
       </Button>
@@ -466,14 +455,6 @@ function RestoreButton({
               it shows in the history and you can go back.
             </DialogDescription>
           </DialogHeader>
-          {replacesLatest && (
-            <Alert variant="warning">
-              <AlertDescription>
-                The current version is your own edit from the last few minutes, so the restore replaces it in the
-                history: its text won&apos;t be kept. Copy anything you need from it first.
-              </AlertDescription>
-            </Alert>
-          )}
           <DialogFooter>
             <DialogClose render={<Button variant="outline">Cancel</Button>} />
             <Button onClick={() => void restore()} disabled={pending}>
