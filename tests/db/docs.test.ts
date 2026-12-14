@@ -424,3 +424,49 @@ describe("attachments on docs", () => {
     expect(ids).not.toContain(inOldRevision.id);
   });
 });
+
+describe("deleting authors", () => {
+  test("a member and their agent who wrote docs can be deleted; the docs stay, unchanged", async () => {
+    const w = await world();
+    const byMember = await createDoc(human(w.member), w.projectId, { title: "By member", body: "x" });
+    const byAgent = await createDoc(w.memberAgent, w.projectId, { title: "By agent", body: "y" });
+    // The owner edits the member's doc, so it has a creator and an editor who differ.
+    await updateDoc(human(w.owner), byMember.id, byMember.version, { body: "x2" });
+    const before = await count(human(w.owner), "select 1 from activity_log where entity_type = 'doc'");
+
+    await db.query("delete from agent where id = $1", [w.memberAgent.agent_id]);
+    await db.query("delete from auth.users where id = $1", [w.member]);
+
+    const rows = await run(human(w.owner), `select ${DOC_COLS} from doc where id = any($1) order by title`, [[byAgent.id, byMember.id]]);
+    expect(rows.rows).toEqual([
+      { ...byAgent, created_by_agent_id: null, updated_by_agent_id: null },
+      { ...byMember, version: byMember.version + 1, created_by_user_id: null, updated_by_user_id: w.owner },
+    ]);
+    expect(await count(human(w.owner), "select 1 from activity_log where entity_type = 'doc'")).toBe(before);
+    const authors = await run(human(w.owner), "select author_user_id, author_agent_id from doc_revision where doc_id = $1", [byAgent.id]);
+    expect(authors.rows).toEqual([{ author_user_id: null, author_agent_id: null }]);
+  });
+
+  test("an owner with docs in their own project can be deleted", async () => {
+    const w = await world();
+    await createDoc(human(w.owner), w.projectId, { title: "Mine" });
+    await createDoc(w.ownerAgent, w.projectId, { title: "My agent's" });
+    await db.query("delete from auth.users where id = $1", [w.owner]);
+    expect((await db.query("select 1 from doc where project_id = $1", [w.projectId])).rows).toHaveLength(0);
+  });
+
+  test("clients still can't change a creator, even to null", async () => {
+    const w = await world();
+    const doc = await createDoc(human(w.member), w.projectId);
+    await expect(
+      as(db, { sub: w.member }, (tx) => tx.query("update doc set created_by_user_id = null where id = $1", [doc.id])),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      db.query("update doc set created_by_user_id = $2 where id = $1", [doc.id, w.owner]),
+    ).rejects.toThrow(/creator can't be changed/);
+    // Only the foreign keys may clear it: a direct update, even as a superuser, can't.
+    await expect(db.query("update doc set created_by_user_id = null where id = $1", [doc.id])).rejects.toThrow(
+      /creator can't be changed/,
+    );
+  });
+});
