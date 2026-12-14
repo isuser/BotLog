@@ -17,6 +17,7 @@ const GO_TO: Record<string, (projectKey: string | null) => string | null> = {
   k: (key) => key && `/projects/${key}/backlog`,
   l: (key) => key && `/projects/${key}/list`,
   e: (key) => key && `/projects/${key}/epics`,
+  d: (key) => key && `/projects/${key}/docs`,
   s: (key) => key && `/projects/${key}/settings`,
 };
 

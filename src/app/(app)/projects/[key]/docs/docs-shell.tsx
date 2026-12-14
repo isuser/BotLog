@@ -19,6 +19,7 @@ import {
 } from "@/lib/client/docs";
 import type { DocSummary } from "@/lib/client/types";
 import { cn } from "@/lib/utils";
+import { NewDocButton } from "./doc-actions";
 
 type Tree = { data: DocSummary[]; truncated: boolean };
 type Match = DocSummary & { snippet: string; highlights: [number, number][] };
@@ -56,6 +57,7 @@ export function DocsShell({ projectKey, children }: { projectKey: string; childr
             ) : undefined
           }
         />
+        <NewDocButton projectKey={projectKey} />
         {search ? (
           <SearchResults projectKey={projectKey} q={search} onPick={() => setQuery("")} />
         ) : (

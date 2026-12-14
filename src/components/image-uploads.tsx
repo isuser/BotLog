@@ -12,15 +12,16 @@ const imagesIn = (files: FileList | null | undefined) =>
 
 /**
  * Image uploads for a Markdown textarea: paste, drop, or pick files. Each image shows as
- * `![Uploading name…]()` at the cursor until it's uploaded, then as its Markdown. Without a
- * task (an epic's description) uploads are off, since images belong to a task.
+ * `![Uploading name…]()` at the cursor until it's uploaded, then as its Markdown. Images
+ * belong to a task or a doc, whose API path `ownerPath` is (`/tasks/:id`, `/docs/:id`).
+ * Without one (an epic's description) uploads are off.
  */
-export function useImageUploads(taskId: string | undefined, setText: (update: (text: string) => string) => void) {
+export function useImageUploads(ownerPath: string | undefined, setText: (update: (text: string) => string) => void) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [pending, setPending] = useState(0);
 
   function add(files: File[]) {
-    if (!taskId || files.length === 0) return;
+    if (!ownerPath || files.length === 0) return;
     const placeholders = files.map((file) => uploadingPlaceholder(file.name || "image"));
     const textarea = textareaRef.current;
     setText((text) => {
@@ -31,7 +32,7 @@ export function useImageUploads(taskId: string | undefined, setText: (update: (t
 
     setPending((n) => n + files.length);
     files.forEach((file, i) => {
-      uploadImage(taskId, file)
+      uploadImage(ownerPath, file)
         .then((markdown) => setText((text) => replaceFirst(text, placeholders[i], markdown)))
         .catch((error) => {
           setText((text) => replaceFirst(text, placeholders[i], ""));
@@ -42,7 +43,7 @@ export function useImageUploads(taskId: string | undefined, setText: (update: (t
   }
 
   return {
-    enabled: Boolean(taskId),
+    enabled: Boolean(ownerPath),
     /** True while any image is still uploading; saving then would keep the placeholder. */
     uploading: pending > 0,
     add,
@@ -50,16 +51,16 @@ export function useImageUploads(taskId: string | undefined, setText: (update: (t
       ref: textareaRef,
       onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => {
         const files = imagesIn(e.clipboardData.files);
-        if (!taskId || files.length === 0) return;
+        if (!ownerPath || files.length === 0) return;
         e.preventDefault();
         add(files);
       },
       onDragOver: (e: DragEvent<HTMLTextAreaElement>) => {
-        if (taskId && e.dataTransfer.types.includes("Files")) e.preventDefault();
+        if (ownerPath && e.dataTransfer.types.includes("Files")) e.preventDefault();
       },
       onDrop: (e: DragEvent<HTMLTextAreaElement>) => {
         const files = imagesIn(e.dataTransfer.files);
-        if (!taskId || files.length === 0) return;
+        if (!ownerPath || files.length === 0) return;
         e.preventDefault();
         add(files);
       },

@@ -39,7 +39,7 @@ export function TaskComments({ taskId, projectId }: { taskId: string; projectId:
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [deleting, setDeleting] = useState<Comment | null>(null);
-  const images = useImageUploads(taskId, setBody);
+  const images = useImageUploads(`/tasks/${taskId}`, setBody);
 
   async function post() {
     const trimmed = body.trim();
@@ -179,7 +179,7 @@ function CommentItem({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const images = useImageUploads(taskId, (update) => setDraft((draft) => (draft === null ? draft : update(draft))));
+  const images = useImageUploads(`/tasks/${taskId}`, (update) => setDraft((draft) => (draft === null ? draft : update(draft))));
 
   async function save() {
     if (draft === null || saving || images.uploading) return;

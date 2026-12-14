@@ -24,7 +24,7 @@ export function DescriptionEditor({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const images = useImageUploads(taskId, (update) => setDraft((draft) => (draft === null ? draft : update(draft))));
+  const images = useImageUploads(taskId && `/tasks/${taskId}`, (update) => setDraft((draft) => (draft === null ? draft : update(draft))));
 
   async function save() {
     if (draft === null || saving || images.uploading) return;

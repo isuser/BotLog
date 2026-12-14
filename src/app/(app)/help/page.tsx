@@ -220,6 +220,25 @@ export default function HelpPage() {
               <strong>Docs</strong> tab.
             </li>
             <li>
+              <strong>Writing pages:</strong> <strong>New page</strong> above the tree adds a top-level page; a
+              page&apos;s <strong>⋯</strong> menu has <strong>Add subpage</strong>. Click <strong>Edit</strong> (or
+              press <kbd>E</kbd>) to change a page&apos;s title and text in Markdown, switch to{" "}
+              <strong>Preview</strong> to see it rendered, and paste, drop or add images. <kbd>⌘/Ctrl</kbd> +{" "}
+              <kbd>Enter</kbd> saves and <kbd>Esc</kbd> cancels. If you try to leave with unsaved changes, Botlog asks
+              first. Renaming a page keeps its link and reference.
+            </li>
+            <li>
+              <strong>If someone changes a page while you edit it</strong> (often an agent), saving tells you and
+              reloads the page underneath, but keeps your text. Saving again replaces their version with yours;{" "}
+              <strong>Copy my text</strong> lets you cancel and merge by hand instead, and{" "}
+              <strong>Use their version</strong> drops your changes.
+            </li>
+            <li>
+              <strong>Moving and archiving:</strong> <strong>Move to…</strong> in a page&apos;s menu puts it under
+              another page or at the top level, with the pages under it. <strong>Archive</strong> takes it, and the
+              pages under it, out of the docs; its link still works and shows <strong>Restore</strong>.
+            </li>
+            <li>
               <strong>Pages form a tree:</strong> a page can have pages under it. Click the arrow next to a page to
               open or close it; the tree remembers what you opened, per project, in this browser. The page you&apos;re
               on shows its parents above its title, so you can go back up.

@@ -100,9 +100,9 @@ function encodeJpeg(image: ImageBitmap, { width, height }: Size, quality: number
  * Converts and uploads an image for a task: the API records it and hands back a signed
  * URL, and the file goes straight to Storage. Returns the Markdown that shows it.
  */
-export async function uploadImage(taskId: string, file: File): Promise<string> {
+export async function uploadImage(ownerPath: string, file: File): Promise<string> {
   const image = await prepareImage(file);
-  const { data, upload_url } = await api<{ data: Attachment; upload_url: string }>(`/tasks/${taskId}/attachments`, {
+  const { data, upload_url } = await api<{ data: Attachment; upload_url: string }>(`${ownerPath}/attachments`, {
     method: "POST",
     json: { file_name: image.name, content_type: image.type, size: image.blob.size },
   });
