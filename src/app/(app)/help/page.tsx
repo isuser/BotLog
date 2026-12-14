@@ -239,6 +239,21 @@ export default function HelpPage() {
               pages under it, out of the docs; its link still works and shows <strong>Restore</strong>.
             </li>
             <li>
+              <strong>History:</strong> <strong>History</strong> in a page&apos;s menu (or clicking &ldquo;Edited … by
+              …&rdquo; under its title) lists its versions, newest first, with who made each one, a person or an
+              agent, and when. Quick edits in a row by the same person or agent, within 5 minutes, count as one
+              version. Pick a version to see what changed between it and the page now, line by line (lines marked
+              − are only in that version, + only in the current page), or switch to <strong>This version</strong> to
+              read it as it was. Very long or very different versions can only be read, not compared.
+            </li>
+            <li>
+              <strong>Restore this version</strong> puts that version&apos;s title and text back. The restore is saved
+              like an edit by you, so it shows in the history and you can go back again. Like any edit, it&apos;s
+              merged with your own edits from the last 5 minutes: if the current version is yours and that recent,
+              the restore replaces it, and Botlog warns you first. Archived pages show their history but have to be
+              restored from the archive before you can restore a version.
+            </li>
+            <li>
               <strong>Pages form a tree:</strong> a page can have pages under it. Click the arrow next to a page to
               open or close it; the tree remembers what you opened, per project, in this browser. The page you&apos;re
               on shows its parents above its title, so you can go back up.
