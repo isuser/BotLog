@@ -1036,6 +1036,10 @@ export type Database = {
           state: string
         }[]
       }
+      restore_doc_revision: {
+        Args: { p_doc_id: string; p_revision: number; p_version: number }
+        Returns: number
+      }
       set_task_labels: {
         Args: { p_label_ids: string[]; p_task_id: string; p_version: number }
         Returns: number

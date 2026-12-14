@@ -54,20 +54,3 @@ export function defaultRevision(revisions: readonly Pick<DocRevisionSummary, "ve
 /** Whether a revision holds exactly what the page holds now, so restoring it changes nothing. */
 export const matchesDoc = (revision: { title: string; body: string }, doc: Pick<Doc, "title" | "body">) =>
   revision.title === doc.title && revision.body === doc.body;
-
-/** How long the database keeps merging an author's edits into their latest revision. */
-export const REVISION_MERGE_MS = 5 * 60 * 1000;
-
-/**
- * Whether a restore by the viewer would be merged into the latest revision instead of adding
- * one: the latest is the viewer's own (as a person, not an agent) and from the last 5 minutes.
- * The restore then replaces that revision, so its text leaves the history.
- */
-export function restoreReplacesLatest(
-  latest: Pick<DocRevisionSummary, "author" | "created_at"> | undefined,
-  meId: string | undefined,
-  now = Date.now(),
-) {
-  if (!latest || !meId || latest.author?.type !== "user" || latest.author.id !== meId) return false;
-  return now - new Date(latest.created_at).getTime() < REVISION_MERGE_MS;
-}

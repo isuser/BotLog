@@ -5,7 +5,6 @@ import {
   docRevisionsPath,
   matchesDoc,
   parseVersionParam,
-  restoreReplacesLatest,
   revisionEntries,
 } from "./doc-history";
 import { isDocKey } from "./docs";
@@ -54,26 +53,6 @@ describe("matchesDoc", () => {
     expect(matchesDoc({ title: "A", body: "x" }, { title: "A", body: "x" })).toBe(true);
     expect(matchesDoc({ title: "A", body: "x" }, { title: "B", body: "x" })).toBe(false);
     expect(matchesDoc({ title: "A", body: "x" }, { title: "A", body: "y" })).toBe(false);
-  });
-});
-
-describe("restoreReplacesLatest", () => {
-  const now = Date.parse("2026-12-14T12:00:00Z");
-  const latest = (author: DocRevisionSummary["author"], minutesAgo: number) =>
-    ({ author, created_at: new Date(now - minutesAgo * 60_000).toISOString() }) as DocRevisionSummary;
-  const me = { type: "user" as const, id: "me", name: "Me", email: "me@example.com" };
-
-  test("the viewer's own recent revision is replaced", () => {
-    expect(restoreReplacesLatest(latest(me, 2), "me", now)).toBe(true);
-  });
-
-  test("not when it's older, someone else's, an agent's, or unknown", () => {
-    expect(restoreReplacesLatest(latest(me, 6), "me", now)).toBe(false);
-    expect(restoreReplacesLatest(latest({ ...me, id: "other" }, 1), "me", now)).toBe(false);
-    const agent = { type: "agent" as const, id: "me", name: "Bot", avatar: null, owner: null };
-    expect(restoreReplacesLatest(latest(agent, 1), "me", now)).toBe(false);
-    expect(restoreReplacesLatest(undefined, "me", now)).toBe(false);
-    expect(restoreReplacesLatest(latest(me, 1), undefined, now)).toBe(false);
   });
 });
 

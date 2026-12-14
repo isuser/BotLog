@@ -250,10 +250,9 @@ export default function HelpPage() {
             </li>
             <li>
               <strong>Restore this version</strong> puts that version&apos;s title and text back. The restore is saved
-              like an edit by you, so it shows in the history and you can go back again. Like any edit, it&apos;s
-              merged with your own edits from the last 5 minutes: if the current version is yours and that recent,
-              the restore replaces it, and Botlog warns you first. Archived pages show their history but have to be
-              restored from the archive before you can restore a version.
+              as a new version by you, never merged into the one before it, so nothing leaves the history and you can
+              go back again. Archived pages show their history but have to be restored from the archive before you
+              can restore a version.
             </li>
             <li>
               <strong>Pages form a tree:</strong> a page can have pages under it. Click the arrow next to a page to
@@ -521,8 +520,8 @@ export default function HelpPage() {
               <code>version</code>, <code>title</code> and <code>author</code>;{" "}
               <code>GET /docs/:id/revisions/:version</code> adds the <code>body</code>.{" "}
               <code>POST /docs/:id/revisions/:version/restore</code> with the doc&apos;s current <code>version</code>{" "}
-              puts that title and body back as a new revision (a stale version gets <code>409</code>; archived docs
-              can&apos;t be restored into).
+              puts that title and body back as a new revision, never folded into the previous one (a stale version
+              gets <code>409</code>; archived docs can&apos;t be restored into).
             </li>
             <li>
               Projects have members: <code>GET /projects/:key/members</code> lists them with their role (

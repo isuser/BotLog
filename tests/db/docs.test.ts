@@ -294,6 +294,96 @@ describe("revision merging", () => {
   });
 });
 
+describe("restoring revisions", () => {
+  /** restore_doc_revision as the caller: the doc's new version, or null when nothing was written. */
+  const restore = (claims: Claims, id: string, revision: number, version: number) =>
+    as(db, claims, async (tx) =>
+      (await one<{ v: number | null }>(tx, "select public.restore_doc_revision($1, $2, $3) as v", [id, revision, version])).v,
+    );
+  const revisions = (claims: Claims, id: string) =>
+    run(
+      claims,
+      "select version, body, author_user_id, author_agent_id from doc_revision where doc_id = $1 order by version",
+      [id],
+    ).then((r) => r.rows);
+  /** A doc with an old revision (v1, by someone else) and the owner's fresh edit (v2). */
+  async function edited(w: Awaited<ReturnType<typeof world>>) {
+    const doc = await createDoc(human(w.member), w.projectId, { title: "Old", body: "v1" });
+    await updateDoc(human(w.owner), doc.id, 1, { title: "New", body: "v2" });
+    return doc;
+  }
+
+  test("right after your own edit, the restore adds a revision and keeps the edit's", async () => {
+    const w = await world();
+    const doc = await edited(w);
+    expect(await restore(human(w.owner), doc.id, 1, 2)).toBe(3);
+    const { rows } = await run(human(w.owner), "select title, body, version from doc where id = $1", [doc.id]);
+    expect(rows[0]).toEqual({ title: "Old", body: "v1", version: 3 });
+    expect(await revisions(human(w.owner), doc.id)).toEqual([
+      { version: 1, body: "v1", author_user_id: w.member, author_agent_id: null },
+      { version: 2, body: "v2", author_user_id: w.owner, author_agent_id: null },
+      { version: 3, body: "v1", author_user_id: w.owner, author_agent_id: null },
+    ]);
+  });
+
+  test("the mark ends with the restore: plain edits after it still merge", async () => {
+    const w = await world();
+    const doc = await edited(w);
+    await as(db, human(w.owner), async (tx) => {
+      await tx.query("select public.restore_doc_revision($1, 1, 2)", [doc.id]);
+      await tx.query("update doc set body = 'v4' where id = $1", [doc.id]);
+    });
+    await updateDoc(human(w.owner), doc.id, 4, { body: "v5" });
+    expect((await revisions(human(w.owner), doc.id)).map((r) => [r.version, r.body])).toEqual([
+      [1, "v1"],
+      [2, "v2"],
+      [5, "v5"],
+    ]);
+  });
+
+  test("a stale version, an archived doc or a missing revision writes nothing", async () => {
+    const w = await world();
+    const doc = await edited(w);
+    expect(await restore(human(w.owner), doc.id, 1, 1)).toBeNull();
+    expect(await restore(human(w.owner), doc.id, 9, 2)).toBeNull();
+    await updateDoc(human(w.owner), doc.id, 2, { archived_at: new Date().toISOString() });
+    expect(await restore(human(w.owner), doc.id, 1, 3)).toBeNull();
+    expect((await revisions(human(w.owner), doc.id)).map((r) => r.version)).toEqual([1, 2]);
+  });
+
+  test("outsiders and their agents can't restore, and anon can't call it", async () => {
+    const w = await world();
+    const doc = await edited(w);
+    expect(await restore(human(w.outsider), doc.id, 1, 2)).toBeNull();
+    expect(await restore(w.outsiderAgent, doc.id, 1, 2)).toBeNull();
+    const { rows } = await run(human(w.owner), "select body, version from doc where id = $1", [doc.id]);
+    expect(rows[0]).toEqual({ body: "v2", version: 2 });
+    const { rows: grants } = await db.query<{ anon: boolean; authed: boolean }>(
+      `select has_function_privilege('anon', 'public.restore_doc_revision(uuid, integer, integer)', 'execute') as anon,
+              has_function_privilege('authenticated', 'public.restore_doc_revision(uuid, integer, integer)', 'execute') as authed`,
+    );
+    expect(grants[0]).toEqual({ anon: false, authed: true });
+  });
+
+  test("an agent's restore is recorded as the agent's, right after its own edit too", async () => {
+    const w = await world();
+    const doc = await createDoc(human(w.owner), w.projectId, { body: "v1" });
+    await updateDoc(w.memberAgent, doc.id, 1, { body: "v2" });
+    expect(await restore(w.memberAgent, doc.id, 1, 2)).toBe(3);
+    const { rows } = await run(
+      human(w.owner),
+      "select updated_by_user_id, updated_by_agent_id from doc where id = $1",
+      [doc.id],
+    );
+    expect(rows[0]).toEqual({ updated_by_user_id: null, updated_by_agent_id: w.memberAgent.agent_id });
+    expect(await revisions(human(w.owner), doc.id)).toEqual([
+      { version: 1, body: "v1", author_user_id: w.owner, author_agent_id: null },
+      { version: 2, body: "v2", author_user_id: null, author_agent_id: w.memberAgent.agent_id },
+      { version: 3, body: "v1", author_user_id: null, author_agent_id: w.memberAgent.agent_id },
+    ]);
+  });
+});
+
 describe("activity log", () => {
   test("records creates, edits, moves and archiving without the body text", async () => {
     const w = await world();
