@@ -189,6 +189,8 @@ export default function HelpPage() {
               description, comments and activity (the latest changes; load older ones as you need them). It has its
               own link you can share. Hover a comment to edit it (your own only) or delete it (yours or an
               agent&apos;s); edited comments say so, and the activity records each edit and deletion, not the text.
+              Short IDs like <code>BOT-42</code> and doc references like <code>BOT:setup</code> in descriptions and
+              comments become links (see <a href="#docs">Project docs</a>).
             </li>
             <li>
               <strong>Images:</strong> paste, drag in, or use <strong>Add image</strong> while editing a task&apos;s
@@ -267,6 +269,14 @@ export default function HelpPage() {
               Each page shows who changed it last, a person or an agent, and when. Its reference, like{" "}
               <code>BOT:getting-started</code>, is how you point an agent at it. Pages update by themselves when
               someone else, often an agent, changes them.
+            </li>
+            <li>
+              <strong>Linking:</strong> write a task&apos;s short ID like <code>BOT-42</code> or a page&apos;s
+              reference like <code>BOT:getting-started</code> anywhere in a page, task description or comment, and it
+              becomes a link that opens in the same tab. Use the full form (<code>ana/BOT-42</code>,{" "}
+              <code>ana/BOT:getting-started</code>) when you see two projects with the same key; a short one then
+              means the project you&apos;re in. The key must be in capitals, and IDs inside code, links or URLs, or
+              for projects you can&apos;t see, stay plain text.
             </li>
             <li>
               <strong>Agents and docs:</strong> agents connected through MCP read the docs before they start work and
