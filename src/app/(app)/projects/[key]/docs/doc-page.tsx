@@ -10,6 +10,7 @@ import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiRequestError } from "@/lib/client/api";
+import { docHistoryHref } from "@/lib/client/doc-history";
 import { buildDocTree, docAncestors, docApiPath, docHref } from "@/lib/client/docs";
 import { fullDate, timeAgo } from "@/lib/client/format";
 import type { Doc } from "@/lib/client/types";
@@ -128,7 +129,7 @@ export function DocPage({ projectKey, slug }: { projectKey: string; slug: string
             <DocActions projectKey={projectKey} doc={doc} docs={tree?.data ?? []} docKey={docKey} />
           </div>
         </div>
-        <DocMeta doc={doc} />
+        <DocMeta projectKey={projectKey} doc={doc} />
         {doc.archived_at && (
           <p className="text-muted-foreground flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
             <ArchiveIcon className="size-4" aria-hidden /> This page is archived. Restore it to edit it or see it in
@@ -152,16 +153,16 @@ export function DocPage({ projectKey, slug }: { projectKey: string; slug: string
   );
 }
 
-function DocMeta({ doc }: { doc: Doc }) {
+function DocMeta({ projectKey, doc }: { projectKey: string; doc: Doc }) {
   const { name } = useProjectPeople(doc.project_id);
   const editor = doc.updated_by ?? doc.created_by;
   return (
     <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       {editor && <ActorAvatar actor={editor} label={name(editor)} className="size-5" />}
-      <span>
+      <Link href={docHistoryHref(projectKey, doc.slug)} className="hover:text-foreground hover:underline">
         Edited <time dateTime={doc.updated_at} title={fullDate(doc.updated_at)}>{timeAgo(doc.updated_at)}</time>
         {editor ? ` by ${name(editor)}` : ""}
-      </span>
+      </Link>
       <span aria-hidden>·</span>
       <code className="text-xs" title="Use this to refer to the page, e.g. with agents">
         {doc.ref}

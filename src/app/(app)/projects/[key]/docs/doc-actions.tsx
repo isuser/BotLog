@@ -1,6 +1,14 @@
 "use client";
 
-import { ArchiveIcon, ArchiveRestoreIcon, FilePlusIcon, FolderInputIcon, MoreHorizontalIcon, PlusIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  FilePlusIcon,
+  FolderInputIcon,
+  HistoryIcon,
+  MoreHorizontalIcon,
+  PlusIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -21,6 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, errorMessage, isConflict } from "@/lib/client/api";
+import { docHistoryHref } from "@/lib/client/doc-history";
 import { docHref, moveTargets } from "@/lib/client/docs";
 import type { Doc, DocSummary } from "@/lib/client/types";
 
@@ -119,7 +128,7 @@ export function NewDocButton({ projectKey }: { projectKey: string }) {
 
 type Dialogs = "subpage" | "move" | "archive" | null;
 
-/** A page's menu: add a subpage, move it, archive it. Restore for an archived page. */
+/** A page's menu: add a subpage, move it, see its history, archive it. Restore and History for an archived page. */
 export function DocActions({
   projectKey,
   doc,
@@ -163,18 +172,39 @@ export function DocActions({
       toast("Page restored");
     });
 
-  if (doc.archived_at) {
-    return (
-      <Button variant="outline" size="sm" onClick={restore} disabled={pending}>
-        <ArchiveRestoreIcon /> Restore
-      </Button>
-    );
-  }
-
   const open = (which: Dialogs) => {
     setMenuOpen(false);
     setDialog(which);
   };
+
+  const history = (
+    <MenuItem
+      icon={<HistoryIcon />}
+      label="History"
+      onClick={() => {
+        setMenuOpen(false);
+        router.push(docHistoryHref(projectKey, doc.slug));
+      }}
+    />
+  );
+
+  if (doc.archived_at) {
+    return (
+      <>
+        <Button variant="outline" size="sm" onClick={restore} disabled={pending}>
+          <ArchiveRestoreIcon /> Restore
+        </Button>
+        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+          <PopoverTrigger render={<Button variant="ghost" size="icon-sm" aria-label="More actions for this page" />}>
+            <MoreHorizontalIcon />
+          </PopoverTrigger>
+          <PopoverContent align="end" arrow={false} className="flex w-48 flex-col p-1">
+            {history}
+          </PopoverContent>
+        </Popover>
+      </>
+    );
+  }
 
   return (
     <>
@@ -185,6 +215,7 @@ export function DocActions({
         <PopoverContent align="end" arrow={false} className="flex w-48 flex-col p-1">
           <MenuItem icon={<FilePlusIcon />} label="Add subpage" onClick={() => open("subpage")} />
           <MenuItem icon={<FolderInputIcon />} label="Move to…" onClick={() => open("move")} />
+          {history}
           <MenuItem icon={<ArchiveIcon />} label="Archive" onClick={() => open("archive")} />
         </PopoverContent>
       </Popover>

@@ -3,6 +3,7 @@ import type { serializeAgent, serializeApiKey } from "@/lib/api/agents";
 import type { serializeAttachment } from "@/lib/api/attachments";
 import type { serializeColumn } from "@/lib/api/columns";
 import type { serializeComment } from "@/lib/api/comments";
+import type { serializeRevision, serializeRevisionSummary } from "@/lib/api/doc-revisions";
 import type { serializeDoc, serializeDocSummary } from "@/lib/api/docs";
 import type { serializeEpic } from "@/lib/api/epics";
 import type { serializeInvite, serializeInvitePreview } from "@/lib/api/invites";
@@ -45,3 +46,6 @@ export type NewApiKey = ApiKey & { key: string };
 export type Doc = ReturnType<typeof serializeDoc>;
 /** A page in a project's doc tree, without its body. */
 export type DocSummary = ReturnType<typeof serializeDocSummary>;
+/** A snapshot of a doc's title (and, fetched by version, body) after one author's edits. */
+export type DocRevisionSummary = ReturnType<typeof serializeRevisionSummary>;
+export type DocRevision = ReturnType<typeof serializeRevision>;
