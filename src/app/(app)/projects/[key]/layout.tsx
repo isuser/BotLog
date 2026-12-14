@@ -3,7 +3,7 @@ import { ProjectHeader } from "./project-header";
 import { ProjectRealtime } from "./project-realtime";
 import { normalizeSegment } from "@/lib/client/refs";
 
-/** Every project page: the project's title and its Board / Backlog / List / Epics tabs, kept live by realtime. */
+/** Every project page: the project's title and its Board / Backlog / List / Epics / Docs tabs, kept live by realtime. */
 export default function ProjectLayout({ children, params }: LayoutProps<"/projects/[key]">) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">

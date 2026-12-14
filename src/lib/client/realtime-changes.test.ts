@@ -65,6 +65,15 @@ describe("keysToRefetch", () => {
     }
   });
 
+  test("doc changes leave the task keys alone and flag the doc keys", () => {
+    const pending = noChanges();
+    addChange(pending, "activity_log", { entity_type: "doc", entity_id: "d", action: "updated" });
+    expect(pending.docs).toBe(true);
+    expect(keysToRefetch(board, pending)).toBe("none");
+    addChange(pending, "activity_log", { entity_type: "label", entity_id: "x", action: "updated" });
+    expect(keysToRefetch(board, pending)).toBe("all");
+  });
+
   test("one foreign change in a burst refetches everything", () => {
     const events: Parameters<typeof decide>[1] = [
       ["task", { id: "1", version: 3 }],

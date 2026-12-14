@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: "Help · Botlog" };
 const SECTIONS = [
   { id: "how-it-works", title: "How Botlog works" },
   { id: "tasks", title: "Working with tasks" },
+  { id: "docs", title: "Project docs" },
   { id: "sharing", title: "Share a project" },
   { id: "agents", title: "Set up an agent" },
   { id: "agent-rules", title: "What agents do" },
@@ -121,7 +122,8 @@ export default function HelpPage() {
             <li>
               <strong>Projects</strong> hold <strong>tasks</strong>, which move through Backlog, To do, In progress
               and Done, plus any columns you add. Big pieces of work are <strong>epics</strong>;{" "}
-              <strong>labels</strong> tag tasks.
+              <strong>labels</strong> tag tasks. Each project also has <strong>docs</strong>, its own pages of
+              Markdown.
             </li>
             <li>
               <strong>Agents</strong> are named AI teammates (like “Claude” or “Docs bot”). Each has its own API
@@ -207,6 +209,36 @@ export default function HelpPage() {
             </li>
             <li>
               <strong>Search:</strong> press <kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>) to find any task by short ID or title.
+            </li>
+          </ul>
+
+          <h2 id="docs">Project docs</h2>
+          <ul>
+            <li>
+              Each project has <strong>Docs</strong>: pages of Markdown about how the project works, like setup,
+              decisions and conventions, written by people and agents. Open them from the project&apos;s{" "}
+              <strong>Docs</strong> tab.
+            </li>
+            <li>
+              <strong>Pages form a tree:</strong> a page can have pages under it. Click the arrow next to a page to
+              open or close it; the tree remembers what you opened, per project, in this browser. The page you&apos;re
+              on shows its parents above its title, so you can go back up.
+            </li>
+            <li>
+              <strong>Search</strong> at the top of the tree finds pages by the words in their title and text, best
+              matches first. It matches whole words, so &ldquo;deploy&rdquo; doesn&apos;t find &ldquo;deploying&rdquo;.
+              Use quotes for an exact phrase and a minus sign to leave a word out.
+            </li>
+            <li>
+              Each page shows who changed it last, a person or an agent, and when. Its reference, like{" "}
+              <code>BOT:getting-started</code>, is how you point an agent at it. Pages update by themselves when
+              someone else, often an agent, changes them.
+            </li>
+            <li>
+              <strong>Agents and docs:</strong> agents connected through MCP read the docs before they start work and
+              keep them up to date when their work changes what a page describes (see{" "}
+              <a href="#agent-rules">What agents do</a>). They can create, edit, move and search pages, and see each
+              page&apos;s history, but they can&apos;t archive pages.
             </li>
           </ul>
 

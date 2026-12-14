@@ -1,13 +1,14 @@
 import { useEffect } from "react";
 import { useSWRConfig } from "swr";
 import { browserClient } from "@/lib/supabase/browser";
+import { isDocKey } from "./docs";
 import { addChange, holdsTasks, keysToRefetch, noChanges, type Row } from "./realtime-changes";
 
 /** Waits this long after an event before refetching, so a burst of changes is one refresh. */
 const DEBOUNCE_MS = 400;
 
 /**
- * Refetches the SWR keys that `matches` picks whenever tasks, comments, labels or epics change.
+ * Refetches the SWR keys that `matches` picks whenever tasks, comments, labels, epics or docs change.
  * Listens to activity_log inserts (every such change writes one) and task updates (reordering
  * isn't logged), optionally only for one project. Realtime applies the user's RLS, so without a
  * project it covers their workspace. Events are only signals: they decide what to refetch, but
@@ -28,11 +29,15 @@ export function useRealtimeRefresh(channel: string | null, matches: (key: string
     // has had time to return and update the cache.
     const refresh = () => {
       const which = keysToRefetch(cache, pending);
+      const docs = pending.docs;
       pending = noChanges();
-      if (which === "none") return;
-      void mutate(
-        (key) => typeof key === "string" && matches(key) && (which === "all" || !holdsTasks(cache.get(key)?.data)),
-      );
+      if (which === "none" && !docs) return;
+      void mutate((key) => {
+        if (typeof key !== "string" || !matches(key)) return false;
+        // Doc keys change only with docs; everything else follows the task logic.
+        if (isDocKey(key)) return docs;
+        return which === "all" || (which === "others" && !holdsTasks(cache.get(key)?.data));
+      });
     };
 
     const schedule = (table: "activity_log" | "task") => (payload: { new: Row }) => {
